@@ -1,0 +1,360 @@
+/* =====================================================
+ * NavDar — UI: waypoint, ukur, cetak, cari, cursor, skala
+ * Bergantung pada window.__NavDar {map,state,U,drawGrid,metersPerPixel}
+ * ===================================================== */
+(function () {
+  "use strict";
+  const N = window.__NavDar;
+  const map = N.map, state = N.state, U = N.U;
+  const $ = (id) => document.getElementById(id);
+  map.options.zoomSnap = 0;        // zoom pecahan -> skala cetak lebih presisi
+  map.options.zoomDelta = 0.5;
+
+  /* ---------- util ---------- */
+  const fmtDist = (m) => m >= 1000 ? (m / 1000).toFixed(2) + " km" : Math.round(m) + " m";
+  const fmtScale = (n) => "1 : " + Math.round(n).toLocaleString("id-ID");
+  const PRINT_PX_PER_MM = 96 / 25.4;                 // px per mm @96dpi cetak
+  const PAPER = {
+    A4:     { w: 297, h: 210 },
+    A3:     { w: 420, h: 297 },
+    letter: { w: 279, h: 216 }
+  };
+
+  /* =====================================================
+   *  LAPISAN PETA
+   * ===================================================== */
+  document.querySelectorAll("#layerBtns button").forEach((b) => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#layerBtns button").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+      showLayer(b.dataset.layer);
+    });
+  });
+
+  // rebuild layer karena app.js tidak expose objek tiles -> buat ulang di sini
+  const TILES = {
+    topo: () => L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
+              { maxZoom: 17, attribution: "&copy; OpenTopoMap" }),
+    osm:  () => L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+              { maxZoom: 19, attribution: "&copy; OpenStreetMap" }),
+    sat:  () => L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+              { maxZoom: 19, attribution: "&copy; Esri" }),
+    hybrid: () => L.layerGroup([
+              L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { attribution: "&copy; Esri" }),
+              L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { opacity: 0.8 })
+            ])
+  };
+  function showLayer(name) {
+    if (state.baseLayer) map.removeLayer(state.baseLayer);
+    state.baseLayer = TILES[name]();
+    state.baseLayer.addTo(map);
+    state.baseLayer.bringToBack();
+  }
+  showLayer("topo");
+
+  /* =====================================================
+   *  GRID
+   * ===================================================== */
+  document.querySelectorAll("#gridBtns button").forEach((b) => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#gridBtns button").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+      state.grid = b.dataset.grid;
+      N.drawGrid();
+    });
+  });
+  $("gridSize").addEventListener("change", () => N.drawGrid());
+
+  /* =====================================================
+   *  SKALA BAR + SKALA SAAT INI
+   * ===================================================== */
+  function updateScale() {
+    const mpp = N.metersPerPixel();
+    const nice = [10, 20, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 25000];
+    let dist = nice[nice.length - 1];
+    for (const d of nice) { if (d / mpp >= 60) { dist = d; break; } }
+    $("scaleBar").style.width = Math.round(dist / mpp) + "px";
+    $("scaleLabel").textContent = fmtDist(dist);
+    const printScale = mpp * PRINT_PX_PER_MM * 1000; // m/px * px/mm * 1000mm/m
+    $("currentScaleTxt").textContent = fmtScale(printScale);
+  }
+
+  /* =====================================================
+   *  POSISI KURSOR + ELEVASI
+   * ===================================================== */
+  let elevTimer = null, lastElevQ = "";
+
+  map.on("mousemove", (e) => {
+    const { lat, lng } = e.latlng;
+    $("cLatLon").textContent = U.fmtDMS(lat, true) + "  " + U.fmtDMS(lng, false);
+    $("cUtm").textContent = U.fmtUtm(lat, lng);
+    // throttle elevasi
+    if (!elevTimer) {
+      elevTimer = setTimeout(() => {
+        elevTimer = null;
+        const q = lat.toFixed(3) + "," + lng.toFixed(3);
+        if (q === lastElevQ) return;
+        lastElevQ = q;
+        fetch("https://api.open-meteo.com/v1/elevation?latitude=" + lat.toFixed(4) + "&longitude=" + lng.toFixed(4))
+          .then((r) => r.json())
+          .then((j) => { if (j && j.elevation) $("cElev").textContent = Math.round(j.elevation[0]) + " m"; })
+          .catch(() => { $("cElev").textContent = "-"; });
+      }, 900);
+    }
+  });
+  map.on("mouseout", () => { $("cLatLon").textContent = "-"; $("cUtm").textContent = "-"; });
+
+  /* =====================================================
+   *  WAYPOINT
+   * ===================================================== */
+  state.placingWpt = false;
+  $("btnAddWpt").addEventListener("click", () => {
+    state.placingWpt = !state.placingWpt;
+    $("btnAddWpt").classList.toggle("active", state.placingWpt);
+    $("btnAddWpt").textContent = state.placingWpt ? "Klik peta…" : "+ Titik";
+    map.getContainer().style.cursor = state.placingWpt ? "crosshair" : "";
+  });
+  $("btnClearWpt").addEventListener("click", () => {
+    state.waypoints.forEach((w) => map.removeLayer(w.marker));
+    state.waypoints = []; renderWptList();
+  });
+  $("btnClearMarks").addEventListener("click", () => $("btnClearWpt").click());
+
+  function addWaypoint(lat, lng, icon, name) {
+    const id = ++state.wptId;
+    icon = icon || $("wptIcon").value;
+    name = name || ("WP-" + String(id).padStart(2, "0"));
+    const marker = L.marker([lat, lng], {
+      icon: L.divIcon({ className: "wpt-div", html: '<div class="wpt-pin">' + icon + '</div><div class="wpt-name">' + name + '</div>', iconSize: [0, 0], iconAnchor: [0, 0] }),
+      draggable: true
+    }).addTo(map);
+    const w = { id, lat, lng, icon, name, marker };
+    marker.on("dragend", () => { w.lat = marker.getLatLng().lat; w.lng = marker.getLatLng().lng; renderWptList(); });
+    state.waypoints.push(w);
+    renderWptList();
+    return w;
+  }
+
+  function renderWptList() {
+    const list = $("wptList"); list.innerHTML = "";
+    state.waypoints.forEach((w) => {
+      const row = document.createElement("div"); row.className = "wpt-item";
+      row.innerHTML =
+        '<span class="ico">' + w.icon + "</span>" +
+        '<input class="wname" value="' + w.name.replace(/"/g, "&quot;") + '">' +
+        '<span class="wcoord">' + w.lat.toFixed(5) + "," + w.lng.toFixed(5) + "</span>" +
+        '<button class="wgo" title="Pergi">◎</button>' +
+        '<button class="wdel" title="Hapus">✕</button>';
+      row.querySelector(".wname").addEventListener("input", (e) => {
+        w.name = e.target.value; refreshMarker(w);
+      });
+      row.querySelector(".wgo").addEventListener("click", () => map.flyTo([w.lat, w.lng], Math.max(map.getZoom(), 15)));
+      row.querySelector(".wdel").addEventListener("click", () => {
+        map.removeLayer(w.marker);
+        state.waypoints = state.waypoints.filter((x) => x.id !== w.id); renderWptList();
+      });
+      list.appendChild(row);
+    });
+  }
+  function refreshMarker(w) {
+    w.marker.setIcon(L.divIcon({ className: "wpt-div", html: '<div class="wpt-pin">' + w.icon + '</div><div class="wpt-name">' + w.name + '</div>', iconSize: [0, 0], iconAnchor: [0, 0] }));
+  }
+
+N.addWaypoint = addWaypoint;
+
+  /* =====================================================
+   *  UKUR JARAK
+   * ===================================================== */
+  $("btnMeasure").addEventListener("click", () => {
+    state.measuring = !state.measuring;
+    $("btnMeasure").classList.toggle("active", state.measuring);
+    $("btnMeasure").textContent = state.measuring ? "Berhenti" : "Mulai";
+    map.getContainer().style.cursor = state.measuring ? "crosshair" : "";
+    if (state.measuring) {
+      state.measureLayer = L.layerGroup().addTo(map);
+      state.measurePoints = []; state.measureTotal = 0;
+    }
+  });
+  $("btnMeasureClear").addEventListener("click", () => {
+    if (state.measureLayer) { map.removeLayer(state.measureLayer); state.measureLayer = null; }
+    state.measurePoints = []; state.measureTotal = 0;
+    $("measureInfo").textContent = "Klik di peta untuk menambah titik jalur.";
+  });
+
+  function onMapClick(e) {
+    if (state.placingWpt) {
+      addWaypoint(e.latlng.lat, e.latlng.lng);
+      state.placingWpt = false;
+      $("btnAddWpt").classList.remove("active");
+      $("btnAddWpt").textContent = "+ Titik";
+      map.getContainer().style.cursor = "";
+      return;
+    }
+    if (state.measuring) {
+      const pts = state.measurePoints;
+      if (pts.length) {
+        const seg = L.polyline([pts[pts.length - 1], e.latlng], { color: "#2ecc71", weight: 2.5 }).addTo(state.measureLayer);
+        const d = map.distance(pts[pts.length - 1], e.latlng);
+        state.measureTotal += d;
+        L.marker(e.latlng, { icon: L.divIcon({ className: "measure-label", html: fmtDist(state.measureTotal), iconSize: [0, 0] }), interactive: false }).addTo(state.measureLayer);
+      } else {
+        L.circleMarker(e.latlng, { radius: 4, color: "#2ecc71" }).addTo(state.measureLayer);
+      }
+      state.measurePoints.push(e.latlng);
+      L.polyline(state.measurePoints, { color: "#2ecc71", weight: 2.5, dashArray: "6 4" }).addTo(state.measureLayer);
+      $("measureInfo").innerHTML = "Titik: " + state.measurePoints.length + " — Total: <b>" + fmtDist(state.measureTotal) + "</b>";
+    }
+  }
+  map.on("click", onMapClick);
+
+  /* =====================================================
+   *  DEKLINASI -> panah utara magnetik
+   * ===================================================== */
+  $("declIn").addEventListener("input", () => {
+    const d = parseFloat($("declIn").value) || 0;
+    state.declination = d;
+    document.getElementById("magArrow").setAttribute("transform", "rotate(" + d + " 50 50)");
+    $("declBadge").textContent = "Utara 0°, Mag " + (d >= 0 ? "+" : "") + d.toFixed(1) + "°";
+  });
+
+  /* =====================================================
+   *  CETAK / FRAME
+   * ===================================================== */
+  function frameDims() {
+    const p = PAPER[$("paperSize").value];
+    const landscape = $("paperOrient").value === "landscape";
+    const mW = landscape ? p.w : p.h;
+    const mH = landscape ? p.h : p.w;
+    const margin = 14; // mm total (margin @page 8mm kiri/kanan + sedikit)
+    return { w: mW - margin, h: mH - margin };
+  }
+  function updateFrame() {
+    let f = $("printFrame");
+    if (!f) { f = document.createElement("div"); f.id = "printFrame"; map.getContainer().appendChild(f); }
+    const d = frameDims();
+    f.style.width = d.w + "mm";
+    f.style.height = d.h + "mm";
+    f.style.left = "50%";
+    f.style.top = "50%";
+    f.style.transform = "translate(-50%,-50%) scale(0.55)";
+    f.style.transformOrigin = "center center";
+    state.frameShown = true;
+  }
+  ["paperSize", "paperOrient", "targetScale"].forEach((id) => $(id).addEventListener("change", updateFrame));
+  updateFrame();
+
+  $("btnFitFrame").addEventListener("click", () => {
+    const S = parseInt($("targetScale").value, 10);
+    const c = map.getCenter();
+    const mpp = S / (PRINT_PX_PER_MM * 1000); // m per px untuk skala S
+    const z = Math.log2(156543.03392 * Math.cos(c.lat * Math.PI / 180) / mpp);
+    map.setZoom(z);
+  });
+  $("btnPrint").addEventListener("click", () => {
+    $("printTitle").textContent = $("mapTitleBox").textContent || "PETA NAVIGASI DARAT";
+    $("printDate").textContent = new Date().toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" });
+    const c = map.getCenter();
+    $("printUTMref").textContent = "Pusat: " + U.fmtUtm(c.lat, c.lng);
+    window.print();
+  });
+
+  /* =====================================================
+   *  CARI LOKASI
+   * ===================================================== */
+  $("btnSearch").addEventListener("click", doSearch);
+  $("searchInput").addEventListener("keydown", (e) => { if (e.key === "Enter") doSearch(); });
+  function doSearch() {
+    const q = $("searchInput").value.trim();
+    if (!q) return;
+    // koordinat "lat, lon" atau "lat lon"
+    const m = q.match(/^(-?\d+\.?\d*)\s*[,\s]\s*(-?\d+\.?\d*)$/);
+    if (m) {
+      const lat = parseFloat(m[1]), lng = parseFloat(m[2]);
+      if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+        map.flyTo([lat, lng], Math.max(map.getZoom(), 15)); return;
+      }
+    }
+    // UTM kasar: "zoneN easting northing" (diabaikan jika tidak cocok)
+    fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" + encodeURIComponent(q), { headers: { "Accept-Language": "id" } })
+      .then((r) => r.json())
+      .then((j) => {
+        if (j && j.length) {
+          const r0 = j[0];
+          map.flyTo([+r0.lat, +r0.lon], 14);
+          L.marker([+r0.lat, +r0.lon]).addTo(map).bindPopup(r0.display_name).openPopup();
+        } else { alert("Lokasi tidak ditemukan: " + q); }
+      })
+      .catch(() => alert("Gagal mencari (cek koneksi)."));
+  }
+
+  /* =====================================================
+   *  GPS — lokasi user saat pertama dijalankan
+   * ===================================================== */
+  let userLocMarker = null, userAccCircle = null;
+
+  function locateUser() {
+    if (!navigator.geolocation) {
+      alert("Browser tidak mendukung GPS.");
+      return;
+    }
+    const btn = $("btnLocate");
+    const orig = btn ? btn.textContent : "";
+    if (btn) { btn.textContent = "📡 Mencari…"; btn.disabled = true; }
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const ll = [pos.coords.latitude, pos.coords.longitude];
+        const acc = pos.coords.accuracy || 50;
+
+        if (userLocMarker) map.removeLayer(userLocMarker);
+        if (userAccCircle) map.removeLayer(userAccCircle);
+
+        userLocMarker = L.marker(ll, {
+          icon: L.divIcon({
+            className: "user-loc",
+            html: '<div class="user-dot"></div><div class="user-pulse"></div>',
+            iconSize: [24, 24], iconAnchor: [12, 12]
+          }),
+          interactive: false, zIndexOffset: 1000
+        }).addTo(map);
+
+        userAccCircle = L.circle(ll, {
+          radius: acc, color: "#3498db", weight: 1,
+          fillColor: "#3498db", fillOpacity: 0.08, interactive: false
+        }).addTo(map);
+
+        // zoom adaptif: makin akurat makin dekat
+        let z = 16;
+        if (acc < 30) z = 17;
+        else if (acc > 300) z = 14;
+        map.setView(ll, z);
+
+        if (btn) { btn.textContent = orig; btn.disabled = false; }
+        // perbarui info koordinat kursor sementara
+        $("cLatLon").textContent = U.fmtDMS(ll[0], true) + "  " + U.fmtDMS(ll[1], false);
+        $("cUtm").textContent = U.fmtUtm(ll[0], ll[1]);
+      },
+      (err) => {
+        if (btn) { btn.textContent = orig; btn.disabled = false; }
+        // diam: tetap pada posisi default bila izin ditolak
+        if (err.code === err.PERMISSION_DENIED) {
+          alert("Izin lokasi ditolak. Peta tetap pada posisi default. Klik 'Lokasi Saya' untuk mencoba lagi.");
+        }
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
+  }
+
+  // jalankan otomatis saat pertama load
+  map.whenReady(() => { setTimeout(locateUser, 300); });
+  $("btnLocate").addEventListener("click", locateUser);
+
+  /* =====================================================
+   *  TOGGLE PANEL + MAP EVENTS
+   * ===================================================== */
+  $("btnTogglePanel").addEventListener("click", () => $("panel").classList.toggle("collapsed"));
+  setTimeout(() => { map.invalidateSize(); }, 400);
+
+  map.on("moveend zoomend", () => { N.drawGrid(); updateScale(); });
+  map.whenReady(() => { N.drawGrid(); updateScale(); });
+})();

@@ -1,0 +1,197 @@
+/* ====== NavDar — Peta Cetak Navigasi Darat ====== */
+:root{
+  --bg:#0f141b;
+  --panel:#161d27;
+  --panel-2:#1f2832;
+  --ink:#e8eef5;
+  --ink-dim:#9aa7b5;
+  --accent:#27ae60;
+  --accent-2:#16a085;
+  --danger:#e74c3c;
+  --warn:#f39c12;
+  --line:#2a3540;
+  --radius:8px;
+  --panel-w:340px;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  font-family:"Segoe UI",Roboto,system-ui,sans-serif;
+  background:var(--bg);color:var(--ink);
+  overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* ---- Map ---- */
+#map{position:absolute;inset:0;background:#0a0d12}
+.leaflet-container{background:#0a0d12;font-family:inherit}
+
+/* ---- Side panel ---- */
+#panel{
+  position:absolute;top:0;right:0;bottom:0;width:var(--panel-w);
+  background:var(--panel);border-left:1px solid var(--line);
+  display:flex;flex-direction:column;overflow-y:auto;z-index:1200;
+  transition:transform .25s ease;
+}
+#panel.collapsed{transform:translateX(calc(100% - 46px))}
+.panel-head{
+  position:sticky;top:0;background:var(--panel-2);
+  padding:12px 14px;border-bottom:1px solid var(--line);z-index:2;
+  display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;
+}
+.panel-head h1{font-size:18px;margin:0;letter-spacing:.5px}
+.panel-head .sub{margin:0;color:var(--ink-dim);font-size:12px;flex:1 1 100%}
+#btnTogglePanel{
+  margin-left:auto;background:transparent;border:1px solid var(--line);
+  color:var(--ink);border-radius:6px;padding:4px 8px;cursor:pointer;
+}
+#btnTogglePanel:hover{background:var(--panel)}
+
+.card{
+  background:var(--panel-2);margin:10px;border-radius:var(--radius);
+  padding:10px 12px;border:1px solid var(--line);
+}
+.card h2{font-size:13px;margin:0 0 8px;text-transform:uppercase;letter-spacing:.6px;color:var(--ink-dim);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.card h2 .mini{margin-left:auto}
+
+/* ---- buttons ---- */
+.btn-row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.btn-row button,.mini{
+  background:var(--panel);color:var(--ink);border:1px solid var(--line);
+  border-radius:6px;padding:6px 10px;font-size:12px;cursor:pointer;transition:.15s;
+}
+.btn-row button:hover,.mini:hover{border-color:var(--accent);color:#fff}
+.btn-row button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.mini{padding:3px 8px;font-size:11px}
+.mini.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.mini.primary:hover{background:var(--accent-2)}
+.mini.danger{border-color:#5a2a26;color:#ffb3ad}
+.mini.danger:hover{background:var(--danger);border-color:var(--danger);color:#fff}
+
+label.col{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink-dim);margin-top:6px}
+label.col input,label.col select{
+  background:var(--panel);border:1px solid var(--line);color:var(--ink);
+  border-radius:6px;padding:6px 8px;font-size:13px;
+}
+label.col b{color:var(--ink);font-weight:600}
+.chk{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-dim);margin-top:6px}
+.chk input{accent-color:var(--accent)}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.muted{color:var(--ink-dim);font-size:12px}
+.hint{line-height:1.45;margin:6px 0 0}
+
+/* ---- waypoint list ---- */
+.wpt-list{display:flex;flex-direction:column;gap:4px;max-height:200px;overflow-y:auto;margin-top:6px}
+.wpt-item{
+  display:flex;align-items:center;gap:8px;background:var(--panel);
+  border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:12px;
+}
+.wpt-item .ico{font-size:16px}
+.wpt-item .wname{flex:1;background:transparent;border:none;color:var(--ink);font-size:12px;outline:none;min-width:0}
+.wpt-item .wcoord{color:var(--ink-dim);font-size:10px;font-family:monospace}
+.wpt-item .wgo,.wpt-item .wdel{background:transparent;border:none;color:var(--ink-dim);cursor:pointer;padding:2px}
+.wpt-item .wgo:hover{color:var(--accent)}
+.wpt-item .wdel:hover{color:var(--danger)}
+
+/* ---- coordinate readout ---- */
+.coord-readout{display:flex;flex-direction:column;gap:3px;font-size:12px}
+.coord-readout div{display:flex;justify-content:space-between;gap:8px}
+.coord-readout b{font-family:monospace;color:var(--ink);font-weight:500;text-align:right}
+
+/* ---- search ---- */
+.search-row{display:flex;gap:6px}
+.search-row input{flex:1;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:6px 8px;font-size:13px}
+
+/* ---- export / offline ---- */
+.file-btn{cursor:pointer;display:inline-block}
+.prof-canvas{width:100%;height:140px;background:var(--panel);border:1px solid var(--line);border-radius:6px;display:block}
+.coord-readout select,label.col select{width:100%}
+
+.panel-foot{padding:10px 14px;color:var(--ink-dim);font-size:10px;line-height:1.4;border-top:1px solid var(--line)}
+
+/* ====== Map overlays (screen + print) ====== */
+#northArrows{position:absolute;top:12px;right:calc(var(--panel-w) + 12px);z-index:1100;display:flex;flex-direction:column;align-items:center;pointer-events:none}
+#compass{width:62px;height:62px;background:rgba(255,255,255,.92);border-radius:50%;box-shadow:0 2px 8px rgba(0,0,0,.4);padding:4px}
+.decl-badge{margin-top:4px;background:rgba(0,0,0,.75);color:#fff;font-size:10px;padding:2px 6px;border-radius:4px;font-family:monospace}
+
+#scaleBox{position:absolute;left:12px;bottom:12px;z-index:1100;background:rgba(255,255,255,.92);padding:4px 8px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.4);font-family:monospace}
+#scaleLabel{font-size:11px;color:#222;text-align:center;margin-bottom:2px}
+.scale-bar-wrap{display:flex;justify-content:center}
+#scaleBar{height:7px;border:1px solid #222;border-top:none;background:linear-gradient(90deg,#000 50%,#fff 50%);background-size:40px 100%}
+
+#mapTitleBox{
+  position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:1100;
+  background:rgba(255,255,255,.92);border-radius:6px;padding:4px 14px;
+  font-weight:700;font-size:14px;letter-spacing:1px;color:#1a1a1a;
+  box-shadow:0 2px 8px rgba(0,0,0,.4);outline:none;
+  white-space:nowrap;max-width:50%;overflow:hidden;text-overflow:ellipsis;
+}
+
+/* Print frame */
+#printFrame{
+  position:absolute;border:2px solid var(--accent);background:transparent;
+  pointer-events:none;z-index:1000;box-shadow:0 0 0 9999px rgba(0,0,0,.25);
+  border-radius:2px;
+}
+#printFrame::before{content:"AREA CETAK";position:absolute;top:-22px;left:0;background:var(--accent);color:#fff;font-size:10px;font-weight:700;padding:2px 8px;border-radius:3px;font-family:sans-serif;letter-spacing:.5px}
+
+/* ===== Mouse position cursor label ===== */
+.cursor-coord-tip{
+  background:rgba(0,0,0,.8);color:#0f0;font-family:monospace;font-size:11px;
+  padding:3px 6px;border-radius:4px;pointer-events:none;border:1px solid #2ecc71;
+}
+
+/* leaflet measure line */
+.grid-label{
+  background:rgba(0,0,0,0.6);color:#ffd24a;font-family:monospace;font-size:10px;
+  padding:0 3px;border-radius:2px;white-space:nowrap;line-height:1.5;pointer-events:none;
+}
+.wpt-div{display:flex;flex-direction:column;align-items:center;pointer-events:none}
+.wpt-pin{font-size:22px;line-height:1;text-shadow:0 1px 3px rgba(0,0,0,.7);filter:drop-shadow(0 1px 1px rgba(0,0,0,.6))}
+.wpt-name{
+  background:rgba(255,255,255,.92);color:#111;font-size:10px;font-weight:600;
+  padding:0 4px;border-radius:3px;white-space:nowrap;margin-top:-2px;box-shadow:0 1px 2px rgba(0,0,0,.3);
+}
+.measure-label{
+  background:rgba(0,0,0,.8);color:#0f0;font-family:monospace;font-size:11px;
+  padding:2px 6px;border-radius:4px;border:1px solid #2ecc71;white-space:nowrap;
+}
+/* waypoint markers draggable allow grab */
+.leaflet-marker-icon.wpt-div{cursor:grab}
+
+/* ---- marker lokasi user (GPS) ---- */
+.user-loc{position:relative;width:24px;height:24px}
+.user-dot{
+  position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;
+  border-radius:50%;background:#3498db;border:2px solid #fff;
+  box-shadow:0 0 6px rgba(0,0,0,.5);z-index:2;
+}
+.user-pulse{
+  position:absolute;inset:0;border-radius:50%;background:rgba(52,152,219,.35);
+  animation:userPulse 2s ease-out infinite;z-index:1;
+}
+@keyframes userPulse{
+  0%{transform:scale(.4);opacity:.8}
+  100%{transform:scale(2);opacity:0}
+}
+
+/* ============= PRINT ============= */
+.print-only{display:none}
+
+@media print{
+  @page{margin:8mm}
+  html,body{background:#fff !important;overflow:visible;height:auto}
+  #panel,#northArrows,#scaleBox,#mapTitleBox,#printFrame,.leaflet-control-container .leaflet-top,.leaflet-control-container .leaflet-bottom{display:none !important}
+  /* reposition map overlays for print */
+  #map{position:static !important;inset:auto !important;width:100% !important;height:100vh !important;background:#fff !important}
+  .leaflet-container{background:#fff !important}
+  /* restore overlay positions relative to page */
+  #printMeta{
+    display:block;position:fixed;top:6mm;left:8mm;right:8mm;
+    display:flex;justify-content:space-between;font-family:sans-serif;color:#000;
+    font-size:10px;border-bottom:1px solid #000;padding-bottom:2px;z-index:2000;
+  }
+  .print-only-inline{display:inline !important}
+  #printTitle{font-weight:700;font-size:13px;letter-spacing:1px}
+}
