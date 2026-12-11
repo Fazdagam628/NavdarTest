@@ -11,6 +11,11 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 
+<!-- Tipografi: Karla (UI) · Oswald (judul) · JetBrains Mono (koordinat) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Karla:wght@400;500;600;700&family=Oswald:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -53,7 +58,7 @@
 <!-- ======================= SIDE PANEL ======================= -->
 <aside id="panel">
   <header class="panel-head">
-    <h1>🧭 NavDar</h1>
+    <h1>Nav<span>Dar</span></h1>
     <p class="sub">Peta cetak navigasi darat</p>
     <button id="btnTogglePanel" title="Tampilkan/sembunyikan panel">☰</button>
   </header>
@@ -234,7 +239,7 @@
     </div>
   </section>
 
-  <footer class="panel-foot">NavDar — untuk navigasi darat & peta cetak. Tiles © OpenStreetMap / OpenTopoMap / Esri.</footer>
+  <footer class="panel-foot">Peta © OpenStreetMap · OpenTopoMap · Esri — skala akurat saat dicetak 100%</footer>
 </aside>
 
 <!-- Print-only header/footer -->
