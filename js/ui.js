@@ -357,11 +357,35 @@ N.addWaypoint = addWaypoint;
    *  TOGGLE PANEL + MAP EVENTS
    * ===================================================== */
   const panel = $("panel");
-  if (window.matchMedia("(max-width: 760px)").matches) panel.classList.add("collapsed");
-  $("btnTogglePanel").addEventListener("click", () => {
-    panel.classList.toggle("collapsed");
+  const mobileMenu = $("btnMobileMenu");
+  const panelBackdrop = $("panelBackdrop");
+  const mobileViewport = window.matchMedia("(max-width: 760px)");
+  function setPanelOpen(open) {
+    const mobile = mobileViewport.matches;
+    panel.classList.toggle("collapsed", !open);
+    panel.inert = mobile && !open;
+    panel.setAttribute("aria-hidden", String(mobile && !open));
+    document.body.classList.toggle("mobile-menu-open", open && mobile);
+    mobileMenu.classList.toggle("is-open", open && mobile);
+    mobileMenu.setAttribute("aria-expanded", String(open && mobile));
+    mobileMenu.setAttribute("aria-label", open && mobile ? "Tutup menu" : "Buka menu");
     setTimeout(() => map.invalidateSize(), 260);
+  }
+  if (mobileViewport.matches) setPanelOpen(false);
+  $("btnTogglePanel").addEventListener("click", () => {
+    setPanelOpen(panel.classList.contains("collapsed"));
   });
+  mobileMenu.addEventListener("click", () => {
+    setPanelOpen(panel.classList.contains("collapsed"));
+  });
+  panelBackdrop.addEventListener("click", () => setPanelOpen(false));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && mobileViewport.matches && !panel.classList.contains("collapsed")) {
+      setPanelOpen(false);
+      mobileMenu.focus();
+    }
+  });
+  mobileViewport.addEventListener("change", (e) => setPanelOpen(!e.matches));
   setTimeout(() => { map.invalidateSize(); }, 400);
 
   map.on("moveend zoomend", () => { N.drawGrid(); updateScale(); });
