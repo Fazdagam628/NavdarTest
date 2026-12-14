@@ -80,39 +80,52 @@
   }
 
   /* =====================================================
-   *  POSISI KURSOR + ELEVASI
+   *  POSISI PIVOT TENGAH + ELEVASI
    * ===================================================== */
   let elevTimer = null, lastElevQ = "";
 
-  map.on("mousemove", (e) => {
-    const { lat, lng } = e.latlng;
-    $("cLatLon").textContent = U.fmtDMS(lat, true) + "  " + U.fmtDMS(lng, false);
-    $("cUtm").textContent = U.fmtUtm(lat, lng);
-    // throttle elevasi
-    if (!elevTimer) {
-      elevTimer = setTimeout(() => {
-        elevTimer = null;
-        const q = lat.toFixed(3) + "," + lng.toFixed(3);
-        if (q === lastElevQ) return;
-        lastElevQ = q;
-        fetch("https://api.open-meteo.com/v1/elevation?latitude=" + lat.toFixed(4) + "&longitude=" + lng.toFixed(4))
-          .then((r) => r.json())
-          .then((j) => { if (j && j.elevation) $("cElev").textContent = Math.round(j.elevation[0]) + " m"; })
-          .catch(() => { $("cElev").textContent = "-"; });
-      }, 900);
-    }
-  });
-  map.on("mouseout", () => { $("cLatLon").textContent = "-"; $("cUtm").textContent = "-"; });
+  function updateCenterPosition() {
+    const center = map.getCenter();
+    $("cLatLon").textContent = U.fmtDMS(center.lat, true) + "  " + U.fmtDMS(center.lng, false);
+    $("cUtm").textContent = U.fmtUtm(center.lat, center.lng);
+    if (elevTimer) clearTimeout(elevTimer);
+    elevTimer = setTimeout(() => {
+      elevTimer = null;
+      const pivot = map.getCenter();
+      const q = pivot.lat.toFixed(3) + "," + pivot.lng.toFixed(3);
+      if (q === lastElevQ) return;
+      lastElevQ = q;
+      fetch("https://api.open-meteo.com/v1/elevation?latitude=" + pivot.lat.toFixed(4) + "&longitude=" + pivot.lng.toFixed(4))
+        .then((r) => r.json())
+        .then((j) => {
+          const current = map.getCenter();
+          if (q === current.lat.toFixed(3) + "," + current.lng.toFixed(3)) {
+            $("cElev").textContent = j && j.elevation ? Math.round(j.elevation[0]) + " m" : "-";
+          }
+        })
+        .catch(() => {
+          const current = map.getCenter();
+          if (q === current.lat.toFixed(3) + "," + current.lng.toFixed(3)) $("cElev").textContent = "-";
+        });
+    }, 900);
+  }
+  map.on("moveend", updateCenterPosition);
 
   /* =====================================================
    *  WAYPOINT
    * ===================================================== */
   state.placingWpt = false;
   $("btnAddWpt").addEventListener("click", () => {
-    state.placingWpt = !state.placingWpt;
+    if (state.placingWpt) {
+      const center = map.getCenter();
+      addWaypoint(center.lat, center.lng);
+      state.placingWpt = false;
+    } else {
+      state.placingWpt = true;
+    }
     $("btnAddWpt").classList.toggle("active", state.placingWpt);
-    $("btnAddWpt").textContent = state.placingWpt ? "Klik peta…" : "+ Titik";
-    map.getContainer().style.cursor = state.placingWpt ? "crosshair" : "";
+    $("btnAddWpt").textContent = state.placingWpt ? "Simpan pusat" : "+ Titik";
+    document.body.classList.toggle("center-picking", state.placingWpt || state.measuring);
   });
   $("btnClearWpt").addEventListener("click", () => {
     state.waypoints.forEach((w) => map.removeLayer(w.marker));
@@ -169,7 +182,8 @@ N.addWaypoint = addWaypoint;
     state.measuring = !state.measuring;
     $("btnMeasure").classList.toggle("active", state.measuring);
     $("btnMeasure").textContent = state.measuring ? "Berhenti" : "Mulai";
-    map.getContainer().style.cursor = state.measuring ? "crosshair" : "";
+    $("btnMeasurePoint").disabled = !state.measuring;
+    document.body.classList.toggle("center-picking", state.placingWpt || state.measuring);
     if (state.measuring) {
       state.measureLayer = L.layerGroup().addTo(map);
       state.measurePoints = []; state.measureTotal = 0;
@@ -178,34 +192,27 @@ N.addWaypoint = addWaypoint;
   $("btnMeasureClear").addEventListener("click", () => {
     if (state.measureLayer) { map.removeLayer(state.measureLayer); state.measureLayer = null; }
     state.measurePoints = []; state.measureTotal = 0;
-    $("measureInfo").textContent = "Klik di peta untuk menambah titik jalur.";
+    if (state.measuring) state.measureLayer = L.layerGroup().addTo(map);
+    $("measureInfo").textContent = "Aktifkan ukur, arahkan pivot tengah, lalu tambah titik.";
   });
 
-  function onMapClick(e) {
-    if (state.placingWpt) {
-      addWaypoint(e.latlng.lat, e.latlng.lng);
-      state.placingWpt = false;
-      $("btnAddWpt").classList.remove("active");
-      $("btnAddWpt").textContent = "+ Titik";
-      map.getContainer().style.cursor = "";
-      return;
+  function addMeasurePoint() {
+    if (!state.measuring) return;
+    const point = map.getCenter();
+    const pts = state.measurePoints;
+    if (pts.length) {
+      L.polyline([pts[pts.length - 1], point], { color: "#2ecc71", weight: 2.5 }).addTo(state.measureLayer);
+      const d = map.distance(pts[pts.length - 1], point);
+      state.measureTotal += d;
+      L.marker(point, { icon: L.divIcon({ className: "measure-label", html: fmtDist(state.measureTotal), iconSize: [0, 0] }), interactive: false }).addTo(state.measureLayer);
+    } else {
+      L.circleMarker(point, { radius: 4, color: "#2ecc71" }).addTo(state.measureLayer);
     }
-    if (state.measuring) {
-      const pts = state.measurePoints;
-      if (pts.length) {
-        const seg = L.polyline([pts[pts.length - 1], e.latlng], { color: "#2ecc71", weight: 2.5 }).addTo(state.measureLayer);
-        const d = map.distance(pts[pts.length - 1], e.latlng);
-        state.measureTotal += d;
-        L.marker(e.latlng, { icon: L.divIcon({ className: "measure-label", html: fmtDist(state.measureTotal), iconSize: [0, 0] }), interactive: false }).addTo(state.measureLayer);
-      } else {
-        L.circleMarker(e.latlng, { radius: 4, color: "#2ecc71" }).addTo(state.measureLayer);
-      }
-      state.measurePoints.push(e.latlng);
-      L.polyline(state.measurePoints, { color: "#2ecc71", weight: 2.5, dashArray: "6 4" }).addTo(state.measureLayer);
-      $("measureInfo").innerHTML = "Titik: " + state.measurePoints.length + " — Total: <b>" + fmtDist(state.measureTotal) + "</b>";
-    }
+    state.measurePoints.push(point);
+    L.polyline(state.measurePoints, { color: "#2ecc71", weight: 2.5, dashArray: "6 4" }).addTo(state.measureLayer);
+    $("measureInfo").innerHTML = "Titik: " + state.measurePoints.length + " — Total: <b>" + fmtDist(state.measureTotal) + "</b>";
   }
-  map.on("click", onMapClick);
+  $("btnMeasurePoint").addEventListener("click", addMeasurePoint);
 
   /* =====================================================
    *  DEKLINASI -> panah utara magnetik
@@ -330,9 +337,6 @@ N.addWaypoint = addWaypoint;
         map.setView(ll, z);
 
         if (btn) { btn.textContent = orig; btn.disabled = false; }
-        // perbarui info koordinat kursor sementara
-        $("cLatLon").textContent = U.fmtDMS(ll[0], true) + "  " + U.fmtDMS(ll[1], false);
-        $("cUtm").textContent = U.fmtUtm(ll[0], ll[1]);
       },
       (err) => {
         if (btn) { btn.textContent = orig; btn.disabled = false; }
@@ -352,9 +356,14 @@ N.addWaypoint = addWaypoint;
   /* =====================================================
    *  TOGGLE PANEL + MAP EVENTS
    * ===================================================== */
-  $("btnTogglePanel").addEventListener("click", () => $("panel").classList.toggle("collapsed"));
+  const panel = $("panel");
+  if (window.matchMedia("(max-width: 760px)").matches) panel.classList.add("collapsed");
+  $("btnTogglePanel").addEventListener("click", () => {
+    panel.classList.toggle("collapsed");
+    setTimeout(() => map.invalidateSize(), 260);
+  });
   setTimeout(() => { map.invalidateSize(); }, 400);
 
   map.on("moveend zoomend", () => { N.drawGrid(); updateScale(); });
-  map.whenReady(() => { N.drawGrid(); updateScale(); });
+  map.whenReady(() => { N.drawGrid(); updateScale(); updateCenterPosition(); });
 })();

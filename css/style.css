@@ -37,6 +37,25 @@ body{
 #map{position:absolute;inset:0;background:var(--paper)}
 .leaflet-container{background:var(--paper);font-family:var(--ui)}
 
+/* Pivot pusat untuk pemilihan lokasi tanpa menargetkan tap pada peta. */
+#centerPivot{
+  display:none;position:fixed;left:50%;top:50%;width:30px;height:30px;
+  transform:translate(-50%,-50%);z-index:1100;pointer-events:none;
+  border:1px solid var(--red);border-radius:50%;
+  box-shadow:0 0 0 1px rgba(247,243,229,.8);
+}
+#centerPivot::before,#centerPivot::after{
+  content:"";position:absolute;background:var(--red);box-shadow:0 0 0 1px rgba(247,243,229,.8)
+}
+#centerPivot::before{width:42px;height:1px;left:-7px;top:14px}
+#centerPivot::after{width:1px;height:42px;left:14px;top:-7px}
+.pivot-label{
+  position:absolute;top:34px;left:50%;transform:translateX(-50%);
+  white-space:nowrap;background:var(--paper-bright);border:1px solid var(--red);
+  color:var(--red);font:10px var(--mono);padding:2px 5px;
+}
+body.center-picking #centerPivot{display:block}
+
 /* =====================================================================
    PANEL — legenda peta / marginalia
    ===================================================================== */
@@ -200,6 +219,35 @@ label.col b{color:var(--ink);font-weight:600;font-family:var(--mono);font-size:1
 
 @media (prefers-reduced-motion: reduce){.user-pulse{animation:none;opacity:0}}
 
+@media (max-width:760px){
+  :root{--panel-w:min(100vw,420px)}
+  #panel{
+    top:auto;left:0;right:0;bottom:0;width:100%;
+    max-height:min(46vh,500px);max-height:min(46dvh,500px);
+    border:1px solid var(--ink);
+    border-bottom:0;border-radius:10px 10px 0 0;
+    padding-bottom:env(safe-area-inset-bottom,0px);
+  }
+  #panel.collapsed{
+    transform:translateY(calc(100% - 62px));
+  }
+  #panel.collapsed .panel-head{
+    position:absolute;top:auto;bottom:0;left:0;right:0;
+  }
+  .panel-head{padding:10px 16px}
+  .panel-head h1{font-size:20px}
+  .card{margin:8px;padding:9px 10px}
+  .btn-row button,.mini{min-height:36px}
+  #btnTogglePanel{min-width:42px;min-height:40px;top:8px}
+  #northArrows{right:12px;top:12px}
+  #compass{width:52px;height:52px}
+  .decl-badge{font-size:9px}
+  #mapTitleBox{left:12px;top:12px;transform:none;max-width:calc(100% - 100px);font-size:13px}
+  #scaleBox{bottom:74px;left:10px;padding:4px 7px}
+  #scaleLabel{font-size:10px}
+  .search-row input{min-width:0}
+}
+
 /* =====================================================================
    CETAK
    ===================================================================== */
@@ -208,6 +256,7 @@ label.col b{color:var(--ink);font-weight:600;font-family:var(--mono);font-size:1
   @page{margin:8mm}
   html,body{background:var(--paper) !important;overflow:visible;height:auto}
   #panel,#northArrows,#scaleBox,#mapTitleBox,#printFrame,
+  #centerPivot,
   .leaflet-control-container .leaflet-top,.leaflet-control-container .leaflet-bottom{display:none !important}
   #map{position:static !important;inset:auto !important;width:100% !important;height:100vh !important;background:var(--paper) !important}
   .leaflet-container{background:var(--paper) !important}

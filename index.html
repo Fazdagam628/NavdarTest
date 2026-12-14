@@ -22,6 +22,9 @@
 
 <!-- ======================= MAP ======================= -->
 <div id="map"></div>
+<div id="centerPivot" aria-hidden="true">
+  <span class="pivot-label">PUSAT PETA</span>
+</div>
 
 <!-- North arrow + declination (top-right of paper area) -->
 <div id="northArrows">
@@ -100,6 +103,7 @@
       <button id="btnAddWpt" class="mini">+ Titik</button>
       <button id="btnClearWpt" class="mini danger">Bersihkan</button>
     </h2>
+    <p class="muted hint">Geser peta hingga lokasi berada di pivot tengah, lalu tekan tombol simpan.</p>
     <div class="wpt-tools">
       <label class="col"><span>Markah</span>
         <select id="wptIcon">
@@ -123,12 +127,15 @@
       <button id="btnMeasure" class="mini">Mulai</button>
       <button id="btnMeasureClear" class="mini danger">Reset</button>
     </h2>
-    <div id="measureInfo" class="muted">Klik di peta untuk menambah titik jalur.</div>
+    <div class="btn-row">
+      <button id="btnMeasurePoint" class="mini" disabled>+ Titik pusat</button>
+    </div>
+    <div id="measureInfo" class="muted">Aktifkan ukur, arahkan pivot tengah, lalu tambah titik.</div>
   </section>
 
-  <!-- Cursor position -->
+  <!-- Center pivot position -->
   <section class="card">
-    <h2>Posisi Kursor</h2>
+    <h2>Posisi Pivot Tengah</h2>
     <div id="cursorInfo" class="coord-readout">
       <div><span>Lat/Lon</span><b id="cLatLon">-</b></div>
       <div><span>UTM</span><b id="cUtm">-</b></div>
