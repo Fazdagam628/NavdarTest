@@ -107,9 +107,9 @@
           const current = map.getCenter();
           if (q === current.lat.toFixed(3) + "," + current.lng.toFixed(3)) $("cElev").textContent = "-";
         });
-    }, 900);
+    }, 450);
   }
-  map.on("moveend", updateCenterPosition);
+  map.on("move", updateCenterPosition);
 
   /* =====================================================
    *  WAYPOINT
@@ -125,7 +125,6 @@
     }
     $("btnAddWpt").classList.toggle("active", state.placingWpt);
     $("btnAddWpt").textContent = state.placingWpt ? "Simpan pusat" : "+ Titik";
-    document.body.classList.toggle("center-picking", state.placingWpt || state.measuring);
   });
   $("btnClearWpt").addEventListener("click", () => {
     state.waypoints.forEach((w) => map.removeLayer(w.marker));
@@ -183,7 +182,6 @@ N.addWaypoint = addWaypoint;
     $("btnMeasure").classList.toggle("active", state.measuring);
     $("btnMeasure").textContent = state.measuring ? "Berhenti" : "Mulai";
     $("btnMeasurePoint").disabled = !state.measuring;
-    document.body.classList.toggle("center-picking", state.placingWpt || state.measuring);
     if (state.measuring) {
       state.measureLayer = L.layerGroup().addTo(map);
       state.measurePoints = []; state.measureTotal = 0;
@@ -220,9 +218,28 @@ N.addWaypoint = addWaypoint;
   $("declIn").addEventListener("input", () => {
     const d = parseFloat($("declIn").value) || 0;
     state.declination = d;
-    document.getElementById("magArrow").setAttribute("transform", "rotate(" + d + " 50 50)");
-    $("declBadge").textContent = "Utara 0°, Mag " + (d >= 0 ? "+" : "") + d.toFixed(1) + "°";
+    updateBearingDisplay();
   });
+
+  /* =====================================================
+   * ROTASI PETA + KOMPAS
+   * ===================================================== */
+  function updateBearingDisplay() {
+    const bearing = ((map.getBearing() % 360) + 360) % 360;
+    const magneticBearing = (bearing + state.declination + 360) % 360;
+    const signedBearing = ((bearing + 180) % 360 + 360) % 360 - 180;
+    $("trueNorthGroup").setAttribute("transform", "rotate(" + bearing + " 50 50)");
+    $("magArrow").setAttribute("transform", "rotate(" + magneticBearing + " 50 50)");
+    $("mapBearing").value = String(Math.round(signedBearing));
+    $("mapBearingValue").textContent = Math.round(signedBearing) + "°";
+    $("declBadge").textContent = "Utara " + Math.round(bearing) + "°, Mag " + Math.round(magneticBearing) + "°";
+  }
+  $("mapBearing").addEventListener("input", () => {
+    map.setBearing(Number($("mapBearing").value));
+  });
+  $("btnResetBearing").addEventListener("click", () => map.resetNorth({ animate: true }));
+  map.on("rotate", updateBearingDisplay);
+  updateBearingDisplay();
 
   /* =====================================================
    *  CETAK / FRAME
@@ -388,6 +405,6 @@ N.addWaypoint = addWaypoint;
   mobileViewport.addEventListener("change", (e) => setPanelOpen(!e.matches));
   setTimeout(() => { map.invalidateSize(); }, 400);
 
-  map.on("moveend zoomend", () => { N.drawGrid(); updateScale(); });
+  map.on("moveend zoomend rotate", () => { N.drawGrid(); updateScale(); });
   map.whenReady(() => { N.drawGrid(); updateScale(); updateCenterPosition(); });
 })();

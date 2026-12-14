@@ -37,10 +37,10 @@ body{
 #map{position:absolute;inset:0;background:var(--paper)}
 .leaflet-container{background:var(--paper);font-family:var(--ui)}
 
-/* Pivot pusat untuk pemilihan lokasi tanpa menargetkan tap pada peta. */
+/* Pivot pusat peta tetap terlihat dan tidak menghalangi interaksi peta. */
 #centerPivot{
-  display:none;position:fixed;left:50%;top:50%;width:30px;height:30px;
-  transform:translate(-50%,-50%);z-index:1100;pointer-events:none;
+  display:block;position:fixed;left:50%;top:50%;width:30px;height:30px;
+  transform:translate(-50%,-50%);z-index:1250;pointer-events:none;
   border:1px solid var(--red);border-radius:50%;
   box-shadow:0 0 0 1px rgba(247,243,229,.8);
 }
@@ -54,7 +54,9 @@ body{
   white-space:nowrap;background:var(--paper-bright);border:1px solid var(--red);
   color:var(--red);font:10px var(--mono);padding:2px 5px;
 }
-body.center-picking #centerPivot{display:block}
+.rotation-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
+.rotation-row output{font-family:var(--mono);font-size:12px;font-weight:600}
+#mapBearing{width:100%;accent-color:var(--green);touch-action:pan-y}
 
 /* =====================================================================
    PANEL — legenda peta / marginalia

@@ -10,7 +10,13 @@
     center: [-6.9175, 107.6191],  // Bandung, Jawa Barat
     zoom: 14,
     zoomControl: true,
-    worldCopyJump: true
+    worldCopyJump: true,
+    rotate: true,
+    bearing: 0,
+    pitch: 0,
+    rotateControl: false,
+    shiftKeyRotate: false,
+    pitchDrag: false
   });
   // lapisan dasar dikelola oleh ui.js (showLayer)
 
