@@ -22,6 +22,10 @@
 
 <!-- ======================= MAP ======================= -->
 <div id="map"></div>
+<button id="btnMobileMenu" aria-label="Buka menu" aria-controls="panel" aria-expanded="false">
+  <span></span><span></span><span></span>
+</button>
+<button id="panelBackdrop" aria-label="Tutup menu" tabindex="-1"></button>
 <div id="centerPivot" aria-hidden="true">
   <span class="pivot-label">PUSAT PETA</span>
 </div>
@@ -59,7 +63,7 @@
 </div>
 
 <!-- ======================= SIDE PANEL ======================= -->
-<aside id="panel">
+<aside id="panel" aria-label="Menu navigasi">
   <header class="panel-head">
     <h1>Nav<span>Dar</span></h1>
     <p class="sub">Peta cetak navigasi darat</p>
