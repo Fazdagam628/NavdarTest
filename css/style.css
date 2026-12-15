@@ -165,6 +165,9 @@ label.col b{color:var(--ink);font-weight:600;font-family:var(--mono);font-size:1
 /* ---- cari ---- */
 .search-row{display:flex;gap:6px}
 .search-row input{flex:1;background:var(--paper-bright);border:1px solid var(--ink);color:var(--ink);border-radius:var(--r);padding:6px 8px;font-size:13px}
+.track-controls{align-items:center}
+#btnTrack.active{background:var(--red);border-color:var(--red);color:var(--paper-bright)}
+#trackStatus{font-family:var(--mono);font-size:10.5px;min-height:16px}
 
 /* ---- ekspor / profil ---- */
 .file-btn{cursor:pointer;display:inline-block}
@@ -272,18 +275,54 @@ label.col b{color:var(--ink);font-weight:600;font-family:var(--mono);font-size:1
 .print-only{display:none}
 @media print{
   @page{margin:8mm}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   html,body{background:var(--paper) !important;overflow:visible;height:auto}
   #panel,#northArrows,#scaleBox,#mapTitleBox,#printFrame,
   #centerPivot,
   .leaflet-control-container .leaflet-top,.leaflet-control-container .leaflet-bottom{display:none !important}
-  #map{position:static !important;inset:auto !important;width:100% !important;height:100vh !important;background:var(--paper) !important}
+  #map{
+    position:absolute !important;
+    left:8mm !important;right:8mm !important;
+    top:24mm !important;bottom:46mm !important;
+    width:auto !important;height:auto !important;
+    background:var(--paper) !important;
+  }
   .leaflet-container{background:var(--paper) !important}
   #printMeta{
-    display:flex;position:fixed;top:6mm;left:8mm;right:8mm;
-    justify-content:space-between;font-family:var(--disp);color:var(--ink);
+    display:grid;position:fixed;top:6mm;left:8mm;right:8mm;
+    grid-template-columns:1fr auto;align-items:end;
+    font-family:var(--disp);color:var(--ink);
     font-size:11px;border-bottom:1px solid var(--ink);padding-bottom:2px;z-index:2000;
   }
+  .print-head-main{display:flex;flex-direction:column}
+  .print-head-data{display:grid;gap:1px;text-align:right;font-family:var(--mono);font-size:8.5px;color:var(--ink-2)}
   .print-only-inline{display:inline !important}
   #printTitle{font-weight:500;font-size:14px;letter-spacing:1px}
-  #printDate,#printUTMref{font-family:var(--mono);font-size:9px;margin-left:12px;color:var(--ink-2)}
+  #printDate{font-family:var(--mono);font-size:8.5px;color:var(--ink-2)}
+  #printInfo{
+    display:block;position:fixed;left:8mm;bottom:8mm;width:58mm;height:31mm;
+    overflow:hidden;
+    background:rgba(247,243,229,.94);border:1px solid var(--ink);
+    padding:2mm;font-family:var(--mono);font-size:7.5px;line-height:1.35;z-index:2000;
+  }
+  #printLegend{
+    display:block;position:fixed;right:8mm;bottom:8mm;width:58mm;height:31mm;
+    overflow:hidden;
+    background:rgba(247,243,229,.94);border:1px solid var(--ink);
+    padding:2mm;font-size:8px;line-height:1.35;z-index:2000;
+  }
+  #printLegend strong{display:block;font-family:var(--disp);font-size:9px;margin-bottom:1mm}
+  #printLegendContent{font-family:var(--mono);font-size:7.5px}
+  #printFooter{
+    display:flex;position:fixed;left:68mm;right:68mm;bottom:8mm;height:31mm;
+    justify-content:flex-start;align-items:flex-end;
+    overflow:hidden;background:rgba(247,243,229,.94);border:1px solid var(--ink);
+    padding:2mm;color:var(--ink);font-family:var(--mono);
+    font-size:7.5px;line-height:1.35;z-index:2000;
+  }
+  #printBounds{max-width:74mm;margin-right:3mm}
+  #printWaypointList{
+    max-width:78mm;max-height:28mm;overflow:hidden;
+    border-left:1px solid var(--ink);padding-left:3mm;
+  }
 }

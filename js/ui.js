@@ -274,12 +274,137 @@ N.addWaypoint = addWaypoint;
     const z = Math.log2(156543.03392 * Math.cos(c.lat * Math.PI / 180) / mpp);
     map.setZoom(z);
   });
-  $("btnPrint").addEventListener("click", () => {
+
+  function escapePrintText(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  function getActiveText(selector) {
+    const active = document.querySelector(selector + " .active");
+    return active ? active.textContent.trim() : "-";
+  }
+
+  function populatePrintMetadata() {
+    const now = new Date();
+    const center = map.getCenter();
+    const bounds = map.getBounds();
+    const bearing = typeof map.getBearing === "function"
+      ? ((map.getBearing() % 360) + 360) % 360
+      : 0;
+    const magneticBearing = (bearing + state.declination + 360) % 360;
+    const mpp = N.metersPerPixel();
+    const currentScale = mpp * PRINT_PX_PER_MM * 1000;
+    const targetScale = parseInt($("targetScale").value, 10);
+    const paper = $("paperSize").value + " / " +
+      ($("paperOrient").value === "landscape" ? "Lanskap" : "Potret");
+    const grid = state.grid === "none" ? "Tanpa grid" :
+      state.grid === "utm" ? "UTM " + ($("gridSize").value / 1000) + " km" :
+      state.grid === "mgrs" ? "MGRS " + ($("gridSize").value / 1000) + " km" :
+      "Lintang/Bujur";
+    const layer = getActiveText("#layerBtns");
+    const elevation = $("cElev").textContent || "-";
+
     $("printTitle").textContent = $("mapTitleBox").textContent || "PETA NAVIGASI DARAT";
-    $("printDate").textContent = new Date().toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" });
-    const c = map.getCenter();
-    $("printUTMref").textContent = "Pusat: " + U.fmtUtm(c.lat, c.lng);
-    window.print();
+    $("printDate").textContent =
+      now.toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" }) +
+      " " + now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+    $("printCenterLatLon").textContent =
+      "Pusat Lat/Lon: " + U.fmtDMS(center.lat, true) + " " + U.fmtDMS(center.lng, false);
+    $("printUTMref").textContent = "Pusat UTM: " + U.fmtUtm(center.lat, center.lng);
+    $("printElevation").textContent = "Elevasi pusat: " + elevation;
+
+    $("printMapInfo").innerHTML =
+      "<b>PARAMETER PETA</b><br>" +
+      "Lapisan: " + escapePrintText(layer) + "<br>" +
+      "Skala target: " + fmtScale(targetScale) + "<br>" +
+      "Skala tampilan: " + fmtScale(currentScale) + "<br>" +
+      "Kertas: " + escapePrintText(paper) + "<br>" +
+      "Grid: " + escapePrintText(grid) + "<br>" +
+      "Rotasi: " + Math.round(bearing) + "°<br>" +
+      "Deklinasi: " + (state.declination >= 0 ? "+" : "") + state.declination + "°<br>" +
+      "Utara sejati: " + Math.round(bearing) + "°<br>" +
+      "Utara magnetik: " + Math.round(magneticBearing) + "°<br>" +
+      "Zoom: " + map.getZoom().toFixed(2);
+
+    let legendText =
+      "<div>■ Jalur ukur: " + (state.measurePoints.length ? fmtDist(state.measureTotal) : "tidak ada") + "</div>" +
+      "<div>● Jalur GPS: " + (state.trackPoints.length ?
+        state.trackPoints.length + " titik" : "tidak ada") + "</div>" +
+      "<div>▲ " + state.waypoints.length + " waypoint</div>" +
+      "<div>+ Pivot pusat peta</div>" +
+      "<div>▲ Utara sejati / ◇ Utara magnetik</div>" +
+      "<div>Sumber: " + escapePrintText(layer) + "</div>" +
+      "<div>Peta cetak, bukan sebagai satu-satunya acuan lapangan.</div>";
+
+    if ($("aziOut")) {
+      const aziText = $("aziOut").textContent.replace(/\s+/g, " ").trim();
+      legendText += "<div>Azimut: " + escapePrintText(aziText) + "</div>";
+    }
+    if ($("profInfo")) {
+      const profText = $("profInfo").textContent.replace(/\s+/g, " ").trim();
+      if (profText) legendText += "<div>Profil: " + escapePrintText(profText) + "</div>";
+    }
+    $("printLegendContent").innerHTML = legendText;
+
+    $("printBounds").innerHTML =
+      "<b>BATAS CETAK</b><br>" +
+      "NW " + U.fmtDMS(bounds.getNorth(), true) + " " + U.fmtDMS(bounds.getWest(), false) + "<br>" +
+      "SE " + U.fmtDMS(bounds.getSouth(), true) + " " + U.fmtDMS(bounds.getEast(), false) + "<br>" +
+      "PUSAT " + U.fmtUtm(center.lat, center.lng);
+
+    if (state.waypoints.length) {
+      $("printWaypointList").innerHTML =
+        "<b>WAYPOINT</b><br>" +
+        state.waypoints.map((w) =>
+          escapePrintText(w.icon) + " " + escapePrintText(w.name) +
+          " — " + U.fmtUtm(w.lat, w.lng)
+        ).join("<br>");
+    } else {
+      $("printWaypointList").innerHTML = "<b>WAYPOINT</b><br>Tidak ada waypoint.";
+    }
+
+    fetch("https://api.open-meteo.com/v1/elevation?latitude=" + center.lat.toFixed(4) +
+      "&longitude=" + center.lng.toFixed(4))
+      .then((r) => r.ok ? r.json() : Promise.reject())
+      .then((j) => {
+        if (j && j.elevation && j.elevation.length) {
+          $("printElevation").textContent =
+            "Elevasi pusat: " + Math.round(j.elevation[0]) + " m";
+        }
+      })
+      .catch(() => {});
+  }
+
+  function applyPrintPageSize() {
+    const size = $("paperSize").value;
+    const orientation = $("paperOrient").value;
+    const cssSize = size === "letter" ? "letter" :
+      size === "A3" ? "A3" : "A4";
+    let style = $("printPageStyle");
+    if (!style) {
+      style = document.createElement("style");
+      style.id = "printPageStyle";
+      document.head.appendChild(style);
+    }
+    style.textContent = '@page{size:' + cssSize + ' ' + orientation + ';margin:8mm}';
+  }
+
+  $("btnPrint").addEventListener("click", () => {
+    applyPrintPageSize();
+    populatePrintMetadata();
+    map.invalidateSize();
+    window.setTimeout(() => window.print(), 100);
+  });
+
+  window.addEventListener("beforeprint", () => {
+    applyPrintPageSize();
+    populatePrintMetadata();
+  });
+  window.addEventListener("afterprint", () => {
+    map.invalidateSize();
   });
 
   /* =====================================================

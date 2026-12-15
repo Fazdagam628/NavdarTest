@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>NavDar — Peta Cetak Navigasi Darat</title>
+<meta name="theme-color" content="#EFEAD8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
 
 <!-- Leaflet core -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -19,6 +23,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Karla:wght@400;500;600;700&family=Oswald:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 
 <link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 </head>
 <body>
 
@@ -259,9 +264,12 @@
       <input type="text" id="searchInput" placeholder="Nama tempat, koordinat, atau UTM (mis. -6.9,107.6)">
       <button id="btnSearch">Cari</button>
     </div>
-    <div class="btn-row" style="margin-top:6px">
+    <div class="btn-row track-controls" style="margin-top:6px">
       <button id="btnLocate" class="mini">📍 Lokasi Saya (GPS)</button>
+      <button id="btnTrack" class="mini">● Rekam Jalur</button>
+      <button id="btnTrackClear" class="mini danger">Hapus Jalur</button>
     </div>
+    <div id="trackStatus" class="muted">Rekaman jalur belum aktif.</div>
   </section>
 
   <footer class="panel-foot">Peta © OpenStreetMap · OpenTopoMap · Esri — skala akurat saat dicetak 100%</footer>
@@ -269,11 +277,29 @@
 
 <!-- Print-only header/footer -->
 <div id="printMeta" class="print-only">
-  <div>
+  <div class="print-head-main">
     <span id="printTitle">PETA NAVIGASI DARAT</span>
-    <span id="printDate"></span>
+    <span id="printDate">Tanggal cetak</span>
   </div>
-  <div id="printUTMref" class="print-only-inline"></div>
+  <div class="print-head-data">
+    <div id="printCenterLatLon">Pusat Lat/Lon: -</div>
+    <div id="printUTMref">Pusat UTM: -</div>
+    <div id="printElevation">Elevasi pusat: -</div>
+  </div>
+</div>
+
+<div id="printInfo" class="print-only print-info">
+  <div id="printMapInfo">PARAMETER PETA -</div>
+</div>
+
+<div id="printLegend" class="print-only print-legend">
+  <strong>LEGENDA &amp; KELOLAAN PETA</strong>
+  <div id="printLegendContent">Informasi lapisan, jalur, dan waypoint akan ditampilkan saat cetak.</div>
+</div>
+
+<div id="printFooter" class="print-only print-footer">
+  <div id="printBounds">BATAS CETAK -</div>
+  <div id="printWaypointList">WAYPOINT -</div>
 </div>
 
 <script src="js/utm.js"></script>
@@ -283,5 +309,6 @@
 <script src="js/azimut.js"></script>
 <script src="js/elevprofile.js"></script>
 <script src="js/offline.js"></script>
+<script src="js/session.js"></script>
 </body>
 </html>

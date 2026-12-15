@@ -39,6 +39,9 @@
         const nm = (trk.querySelector("name") || {}).textContent || "Track";
         L.polyline(pts, { color: "#2ecc71", weight: 3, dashArray: "8 4" })
           .bindPopup(nm).addTo(map);
+        if (trk.tagName && trk.tagName.toLowerCase() === "trk") {
+          state.trackPoints = pts.map((p) => ({ lat: p[0], lng: p[1], accuracy: null, timestamp: null }));
+        }
         if (pts.length) map.flyToBounds(L.latLngBounds(pts));
       }
     });
@@ -68,6 +71,15 @@
       push("  <trk><name>Jalur Ukur</name><trkseg>");
       state.measurePoints.forEach((p) => {
         push("    <trkpt lat=\"" + p.lat.toFixed(7) + "\" lon=\"" + p.lng.toFixed(7) + "\"></trkpt>");
+      });
+      push("  </trkseg></trk>");
+    }
+    if (state.trackPoints && state.trackPoints.length > 1) {
+      push("  <trk><name>Rekaman GPS</name><trkseg>");
+      state.trackPoints.forEach((p) => {
+        push("    <trkpt lat=\"" + p.lat.toFixed(7) + "\" lon=\"" + p.lng.toFixed(7) + "\">");
+        push("      <time>" + new Date(p.timestamp || Date.now()).toISOString() + "</time>");
+        push("    </trkpt>");
       });
       push("  </trkseg></trk>");
     }

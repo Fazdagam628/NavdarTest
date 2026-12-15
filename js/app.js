@@ -31,6 +31,10 @@
     measureLayer: null,
     measurePoints: [],
     measureTotal: 0,
+    trackRecording: false,
+    trackPoints: [],
+    trackPolyline: null,
+    trackWatchId: null,
     declination: 0,
     paper: { size: "A4", orient: "landscape" },
     frameShown: false
